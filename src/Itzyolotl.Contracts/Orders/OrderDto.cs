@@ -27,4 +27,5 @@ public sealed record OrderDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt,
     decimal Total,
-    IReadOnlyList<OrderLineDto> Lines);
+    IReadOnlyList<OrderLineDto> Lines,
+    WaitEstimateDto? Wait = null);

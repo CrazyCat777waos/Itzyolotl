@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Itzyolotl.Application.Orders;
 
-public sealed class GetOrderHandler(IAppDbContext db)
+public sealed class GetOrderHandler(IAppDbContext db, WaitEstimateService waitEstimates)
 {
     public async Task<OrderDto?> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -14,6 +14,13 @@ public sealed class GetOrderHandler(IAppDbContext db)
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.IdempotencyKey == id, cancellationToken);
 
-        return order?.ToDto();
+        if (order is null)
+        {
+            return null;
+        }
+
+        var wait = await waitEstimates.ForOrderAsync(order, cancellationToken);
+
+        return order.ToDto() with { Wait = wait };
     }
 }

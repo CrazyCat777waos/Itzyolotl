@@ -162,4 +162,25 @@ public class SpanishTextTests
 
         Assert.Equal("ahora mismo", SpanishText.Elapsed(ahora.AddMinutes(5), ahora));
     }
+    [Theory]
+    [InlineData(10, 15, "10–15 min")]
+    [InlineData(5, 10, "5–10 min")]
+    [InlineData(40, 55, "40–55 min")]
+    [InlineData(45, 60, "Más de 45 min")]
+    [InlineData(60, 80, "Más de 45 min")]
+    [InlineData(0, 0, "Sin espera")]
+    [InlineData(0, 5, "Menos de 5 min")]
+    public void WaitRange_describe_el_rango_de_espera(int minimo, int maximo, string esperado)
+    {
+        Assert.Equal(esperado, SpanishText.WaitRange(minimo, maximo));
+    }
+
+    [Theory]
+    [InlineData(0, "No hay pedidos antes que el tuyo")]
+    [InlineData(1, "1 pedido antes que el tuyo")]
+    [InlineData(3, "3 pedidos antes que el tuyo")]
+    public void OrdersAhead_describe_cuantos_pedidos_hay_antes(int cantidad, string esperado)
+    {
+        Assert.Equal(esperado, SpanishText.OrdersAhead(cantidad));
+    }
 }

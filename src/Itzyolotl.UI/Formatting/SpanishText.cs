@@ -74,5 +74,33 @@ public static class SpanishText
             _ => $"hace {minutes / 60} h {minutes % 60} min"
         };
     }
+    public const int MaxDisplayedWaitMinutes = 45;
+
+    public static string WaitRange(int minMinutes, int maxMinutes)
+    {
+        if (maxMinutes <= 0)
+        {
+            return "Sin espera";
+        }
+
+        if (minMinutes >= MaxDisplayedWaitMinutes)
+        {
+            return $"Más de {MaxDisplayedWaitMinutes} min";
+        }
+
+        if (minMinutes <= 0)
+        {
+            return $"Menos de {maxMinutes} min";
+        }
+
+        return $"{minMinutes}–{maxMinutes} min";
+    }
+
+    public static string OrdersAhead(int count) => count switch
+    {
+        <= 0 => "No hay pedidos antes que el tuyo",
+        1 => "1 pedido antes que el tuyo",
+        _ => $"{count} pedidos antes que el tuyo"
+    };
 
 }

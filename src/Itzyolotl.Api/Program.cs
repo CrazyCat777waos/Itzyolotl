@@ -74,6 +74,22 @@ app.MapPost("/api/orders", async Task<IResult> (
 })
     .WithName("CreateOrder");
 
+app.MapPost("/api/orders/wait-estimate", async Task<IResult> (
+        WaitQuoteRequest request,
+        GetWaitQuoteHandler handler,
+        CancellationToken cancellationToken) =>
+{
+    var estimate = await handler.HandleAsync(request, cancellationToken);
+
+    return estimate is null
+        ? Results.Problem(
+            title: "Consulta no válida",
+            detail: "Revisa los productos y las cantidades.",
+            statusCode: StatusCodes.Status400BadRequest)
+        : Results.Ok(estimate);
+})
+    .WithName("GetWaitEstimate");
+
 app.MapGet("/api/orders/{id:guid}", async Task<IResult> (
         Guid id,
         GetOrderHandler handler,
