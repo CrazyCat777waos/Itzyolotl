@@ -47,4 +47,22 @@ public sealed class OrdersApiClient(HttpClient http)
 
         return await response.Content.ReadFromJsonAsync<OrderDto>(cancellationToken);
     }
+    /// <summary>Espera estimada de un carrito; null si no se pudo calcular.</summary>
+    public async Task<WaitEstimateDto?> GetWaitEstimateAsync(
+        IReadOnlyList<CreateOrderLineRequest> lines,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync(
+            "api/orders/wait-estimate",
+            new WaitQuoteRequest(lines),
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            // 400 = algun producto ya no esta disponible; el envio lo informara con claridad.
+            return null;
+        }
+
+        return await response.Content.ReadFromJsonAsync<WaitEstimateDto>(cancellationToken);
+    }
 }

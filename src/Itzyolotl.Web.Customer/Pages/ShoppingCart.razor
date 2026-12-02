@@ -113,6 +113,17 @@
 
         <p class="mt-1 text-xs text-texto-suave">El precio final se confirma al enviar el pedido.</p>
 
+        @if (wait is { } estimate)
+        {
+            <section class="mt-4 rounded-2xl border border-borde bg-superficie p-4">
+                <p class="text-sm font-bold uppercase tracking-widest text-marca">Espera estimada si pagas ahora</p>
+
+                <p class="mt-1 text-2xl font-black">@SpanishText.WaitRange(estimate.MinMinutes, estimate.MaxMinutes)</p>
+
+                <p class="text-sm text-texto-suave">@SpanishText.OrdersAhead(estimate.OrdersAhead)</p>
+            </section>
+        }
+
         @if (error is not null)
         {
             <p class="mt-4 rounded-xl border border-borde bg-superficie p-4 text-sm text-texto-suave">@error</p>

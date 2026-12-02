@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Components;
 
 namespace Itzyolotl.Web.Customer.Pages;
 
-public partial class ShoppingCart
+public partial class ShoppingCart : IDisposable
 {
+    private static readonly TimeSpan WaitDebounce = TimeSpan.FromMilliseconds(400);
+
     [Inject]
     private CartState Cart { get; set; } = default!;
 
@@ -21,6 +23,8 @@ public partial class ShoppingCart
     private string? error;
     private string customerName = string.Empty;
     private ServiceTypeDto serviceType = ServiceTypeDto.DineIn;
+    private WaitEstimateDto? wait;
+    private CancellationTokenSource? waitCts;
 
     protected override async Task OnInitializedAsync()
     {
@@ -29,6 +33,63 @@ public partial class ShoppingCart
         customerName = Cart.CustomerName;
         serviceType = Cart.ServiceType;
         loaded = true;
+
+        // Se suscribe despues de cargar, para no reaccionar al evento de la propia carga.
+        Cart.Changed += OnCartChanged;
+
+        await RefreshWaitAsync();
+    }
+
+    private void OnCartChanged() => _ = RefreshWaitAsync();
+
+    private async Task RefreshWaitAsync()
+    {
+        // Cada cambio cancela la consulta pendiente. El token se guarda en una variable local
+        // porque otra consulta puede reemplazar waitCts mientras esta espera.
+        waitCts?.Cancel();
+        waitCts = new CancellationTokenSource();
+        var token = waitCts.Token;
+
+        if (Cart.Items.Count == 0)
+        {
+            wait = null;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(WaitDebounce, token);
+
+            var lines = Cart.Items
+                .Select(item => new CreateOrderLineRequest(item.ProductId, item.Quantity, item.Note))
+                .ToList();
+
+            var estimate = await OrdersApi.GetWaitEstimateAsync(lines, token);
+
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            wait = estimate;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            // El estimado es opcional: sin conexion simplemente no se muestra.
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            wait = null;
+        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private Task OnNoteChanged(int productId, ChangeEventArgs e) =>
@@ -73,5 +134,12 @@ public partial class ShoppingCart
         {
             sending = false;
         }
+    }
+
+    public void Dispose()
+    {
+        Cart.Changed -= OnCartChanged;
+        waitCts?.Cancel();
+        waitCts?.Dispose();
     }
 }
