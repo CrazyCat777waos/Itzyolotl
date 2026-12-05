@@ -1,0 +1,168 @@
+﻿using Itzyolotl.Application.Orders;
+using Itzyolotl.Contracts.Orders;
+using Itzyolotl.Domain.Entities;
+using Itzyolotl.Integration.Tests.Support;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Itzyolotl.Integration.Tests;
+
+[Collection(SqlServerCollection.Name)]
+public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : DatabaseTestBase(fixture)
+{
+    private static CreateOrderRequest Request(Guid key, params (int ProductId, int Quantity)[] lines) =>
+        new(
+            key,
+            "Ana",
+            ServiceTypeDto.DineIn,
+            lines.Select(l => new CreateOrderLineRequest(l.ProductId, l.Quantity, null)).ToList());
+
+    private async Task<TestMenu> SeedMenuAsync()
+    {
+        await using var db = Fixture.CreateContext();
+
+        return await TestMenu.SeedAsync(db);
+    }
+
+    [Fact]
+    public async Task Crear_un_pedido_guarda_nombre_precio_estacion_y_minutos_del_servidor()
+    {
+        var menu = await SeedMenuAsync();
+        var key = Guid.NewGuid();
+
+        await using var db = Fixture.CreateContext();
+        var handler = new CreateOrderHandler(db, Clock, Notifier);
+
+        var result = await handler.HandleAsync(Request(key, (menu.Crepa.Id, 2)), CancellationToken.None);
+
+        Assert.Equal(CreateOrderOutcome.Created, result.Outcome);
+        Assert.Equal(130m, result.Order!.Total);
+
+        await using var check = Fixture.CreateContext();
+        var saved = await check.Orders.Include(o => o.Lines).SingleAsync(o => o.IdempotencyKey == key);
+        var line = Assert.Single(saved.Lines);
+
+        Assert.Equal(OrderStatus.PendingPayment, saved.Status);
+        Assert.Equal(Clock.GetUtcNow(), saved.CreatedAt);
+        Assert.Equal("Crepa de cajeta", line.ProductName);
+        Assert.Equal(65m, line.UnitPrice);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(PreparationStation.Crepes, line.Station);
+        Assert.Equal(10, line.PreparationMinutes);
+    }
+
+    [Fact]
+    public async Task Cambiar_el_precio_del_producto_despues_no_altera_el_pedido_hecho()
+    {
+        var menu = await SeedMenuAsync();
+        var key = Guid.NewGuid();
+
+        await using (var db = Fixture.CreateContext())
+        {
+            var handler = new CreateOrderHandler(db, Clock, Notifier);
+            await handler.HandleAsync(Request(key, (menu.Crepa.Id, 1)), CancellationToken.None);
+        }
+
+        await using (var change = Fixture.CreateContext())
+        {
+            var product = await change.Products.SingleAsync(p => p.Id == menu.Crepa.Id);
+            product.ChangePrice(99m);
+            await change.SaveChangesAsync();
+        }
+
+        await using var check = Fixture.CreateContext();
+        var saved = await check.Orders.Include(o => o.Lines).SingleAsync(o => o.IdempotencyKey == key);
+
+        Assert.Equal(65m, Assert.Single(saved.Lines).UnitPrice);
+    }
+
+    [Fact]
+    public async Task Repetir_la_misma_clave_devuelve_el_pedido_existente_sin_duplicar()
+    {
+        var menu = await SeedMenuAsync();
+        var request = Request(Guid.NewGuid(), (menu.Capuchino.Id, 1));
+
+        await using var first = Fixture.CreateContext();
+        var created = await new CreateOrderHandler(first, Clock, Notifier)
+            .HandleAsync(request, CancellationToken.None);
+
+        await using var second = Fixture.CreateContext();
+        var repeated = await new CreateOrderHandler(second, Clock, Notifier)
+            .HandleAsync(request, CancellationToken.None);
+
+        Assert.Equal(CreateOrderOutcome.Created, created.Outcome);
+        Assert.Equal(CreateOrderOutcome.AlreadyExists, repeated.Outcome);
+        Assert.Equal(created.Order!.Id, repeated.Order!.Id);
+
+        await using var check = Fixture.CreateContext();
+        Assert.Equal(1, await check.Orders.CountAsync());
+
+        // Solo el pedido nuevo avisa a la cola.
+        Assert.Equal(1, Notifier.Calls);
+    }
+
+    [Fact]
+    public async Task Dos_peticiones_simultaneas_con_la_misma_clave_crean_un_solo_pedido()
+    {
+        var menu = await SeedMenuAsync();
+        var request = Request(Guid.NewGuid(), (menu.Frappe.Id, 1));
+
+        await using var dbA = Fixture.CreateContext();
+        await using var dbB = Fixture.CreateContext();
+
+        var results = await Task.WhenAll(
+            new CreateOrderHandler(dbA, Clock, Notifier).HandleAsync(request, CancellationToken.None),
+            new CreateOrderHandler(dbB, Clock, Notifier).HandleAsync(request, CancellationToken.None));
+
+        Assert.Single(results, r => r.Outcome == CreateOrderOutcome.Created);
+        Assert.Single(results, r => r.Outcome == CreateOrderOutcome.AlreadyExists);
+
+        await using var check = Fixture.CreateContext();
+        Assert.Equal(1, await check.Orders.CountAsync());
+    }
+
+    [Fact]
+    public async Task Un_producto_no_disponible_es_invalido_y_no_guarda_nada()
+    {
+        var menu = await SeedMenuAsync();
+
+        await using var db = Fixture.CreateContext();
+        var result = await new CreateOrderHandler(db, Clock, Notifier)
+            .HandleAsync(Request(Guid.NewGuid(), (menu.Agotado.Id, 1)), CancellationToken.None);
+
+        Assert.Null(result.Order);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+
+        await using var check = Fixture.CreateContext();
+        Assert.Equal(0, await check.Orders.CountAsync());
+        Assert.Equal(0, Notifier.Calls);
+    }
+
+    [Fact]
+    public async Task Un_producto_inexistente_es_invalido()
+    {
+        await SeedMenuAsync();
+
+        await using var db = Fixture.CreateContext();
+        var result = await new CreateOrderHandler(db, Clock, Notifier)
+            .HandleAsync(Request(Guid.NewGuid(), (999_999, 1)), CancellationToken.None);
+
+        Assert.Null(result.Order);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(OrderLimits.MaxQuantityPerLine + 1)]
+    public async Task Una_cantidad_fuera_de_rango_es_invalida(int cantidad)
+    {
+        var menu = await SeedMenuAsync();
+
+        await using var db = Fixture.CreateContext();
+        var result = await new CreateOrderHandler(db, Clock, Notifier)
+            .HandleAsync(Request(Guid.NewGuid(), (menu.Capuchino.Id, cantidad)), CancellationToken.None);
+
+        Assert.Null(result.Order);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+    }
+}
