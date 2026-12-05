@@ -1,0 +1,25 @@
+﻿@if (controls is { } current)
+{
+    <section class="border-b border-borde">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+            <button type="button"
+                    disabled="@busy"
+                    @onclick="TogglePausedAsync"
+                    class="@ToggleClass(current.OrdersPaused)">
+                @(current.OrdersPaused ? "Pedidos pausados · Reanudar" : "Pausar pedidos nuevos")
+            </button>
+
+            <button type="button"
+                    disabled="@busy"
+                    @onclick="ToggleBusyAsync"
+                    class="@ToggleClass(current.BusyMode)">
+                @(current.BusyMode ? "Modo ocupado activo · Desactivar" : "Activar modo ocupado")
+            </button>
+
+            @if (error is not null)
+            {
+                <span class="text-sm text-texto-suave">@error</span>
+            }
+        </div>
+    </section>
+}

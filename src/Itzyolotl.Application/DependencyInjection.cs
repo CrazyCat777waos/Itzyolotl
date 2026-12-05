@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ChangeOrderStatusHandler>();
         services.AddScoped<WaitEstimateService>();
         services.AddScoped<GetWaitQuoteHandler>();
+        services.AddScoped<StoreControlsHandler>();
 
         return services;
     }

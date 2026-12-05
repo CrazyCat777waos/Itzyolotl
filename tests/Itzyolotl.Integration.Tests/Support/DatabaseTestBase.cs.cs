@@ -1,4 +1,6 @@
 ﻿using Itzyolotl.Domain.Entities;
+using Itzyolotl.Application.Store;
+using Itzyolotl.Contracts.Store;
 
 namespace Itzyolotl.Integration.Tests.Support;
 
@@ -17,4 +19,11 @@ public abstract class DatabaseTestBase(SqlServerFixture fixture) : IAsyncLifetim
 
     protected static Order NewOrder(string customerName, DateTimeOffset createdAt, params OrderLine[] lines) =>
         new(Guid.NewGuid(), customerName, ServiceType.DineIn, lines, createdAt);
+    protected async Task SetControlsAsync(bool ordersPaused, bool busyMode)
+    {
+        await using var db = Fixture.CreateContext();
+
+        await new StoreControlsHandler(db)
+            .SetAsync(new StoreControlsDto(ordersPaused, busyMode), CancellationToken.None);
+    }
 }

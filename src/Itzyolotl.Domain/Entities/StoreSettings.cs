@@ -8,10 +8,14 @@ public class StoreSettings : Entity
     public const int MinCapacity = 1;
     public const int MaxCapacity = 10;
     public const int DefaultCapacity = 1;
+    public const decimal BusyModeFactor = 1.3m;
 
     public int CrepesCapacity { get; private set; }
     public int CoffeeAndPaninisCapacity { get; private set; }
     public int BackCapacity { get; private set; }
+    public bool OrdersPaused { get; private set; }
+    public bool BusyMode { get; private set; }
+
 
     public StoreSettings(int crepesCapacity, int coffeeAndPaninisCapacity, int backCapacity)
     {
@@ -31,6 +35,7 @@ public class StoreSettings : Entity
 
     public void ChangeCapacity(PreparationStation station, int capacity)
     {
+
         var valid = ValidateCapacity(capacity);
 
         switch (station)
@@ -48,6 +53,10 @@ public class StoreSettings : Entity
                 throw new ArgumentOutOfRangeException(nameof(station));
         }
     }
+
+    public void SetOrdersPaused(bool paused) => OrdersPaused = paused;
+
+    public void SetBusyMode(bool busy) => BusyMode = busy;
 
     private static int ValidateCapacity(int capacity)
     {

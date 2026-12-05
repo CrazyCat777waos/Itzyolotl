@@ -32,7 +32,7 @@ public static class WaitEstimator
 
         var completions = Simulate(queue, settings, now);
 
-        return ToEstimate(completions[^1], queue.Count - 1);
+        return ToEstimate(completions[^1] * LoadFactor(settings), queue.Count - 1);
     }
 
     /// <summary>Espera de un pedido que ya está en la cola. <paramref name="target"/> debe ser uno de los activos.</summary>
@@ -58,7 +58,7 @@ public static class WaitEstimator
 
         var completions = Simulate(queue, settings, now);
 
-        return ToEstimate(completions[index], index);
+        return ToEstimate(completions[index] * LoadFactor(settings), index);
     }
 
     // En preparacion primero (por hora de inicio); despues los pagados, por hora de pago.
@@ -115,6 +115,9 @@ public static class WaitEstimator
 
     private static decimal WorkMinutes(WorkItem item) =>
         item.PreparationMinutes * (1 + AdditionalUnitFactor * Math.Max(item.Quantity - 1, 0));
+
+    private static decimal LoadFactor(StoreSettings settings) =>
+    settings.BusyMode ? StoreSettings.BusyModeFactor : 1m;
 
     private static WaitEstimate ToEstimate(decimal minutes, int ordersAhead)
     {

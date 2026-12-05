@@ -1,7 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-
+using Itzyolotl.Contracts.Store;
 using Itzyolotl.Contracts.Orders;
 
 namespace Itzyolotl.Web.Staff.Services;
@@ -26,6 +26,35 @@ public sealed class StaffApiClient(HttpClient http, StaffAccess access)
 
         return orders ?? [];
     }
+
+    public async Task<StoreControlsDto> GetStoreControlsAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, "api/staff/store-controls");
+        using var response = await http.SendAsync(request, cancellationToken);
+
+        EnsureAuthorized(response);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<StoreControlsDto>(cancellationToken)
+            ?? throw new HttpRequestException("La respuesta del servidor llegó vacía.");
+    }
+
+    public async Task<StoreControlsDto> SetStoreControlsAsync(
+        StoreControlsDto controls,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Put, "api/staff/store-controls");
+        request.Content = JsonContent.Create(controls);
+
+        using var response = await http.SendAsync(request, cancellationToken);
+
+        EnsureAuthorized(response);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<StoreControlsDto>(cancellationToken)
+            ?? throw new HttpRequestException("La respuesta del servidor llegó vacía.");
+    }
+
 
     public async Task<StaffActionResult> ApplyActionAsync(
         Guid id,

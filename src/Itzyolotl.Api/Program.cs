@@ -7,6 +7,7 @@ using Itzyolotl.Contracts.Orders;
 using Itzyolotl.Api.Hubs;
 using Itzyolotl.Api.Security;
 using Itzyolotl.Application.Abstractions;
+using Itzyolotl.Contracts.Store;
 using Itzyolotl.Domain.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -137,5 +138,16 @@ staff.MapPost("/orders/{id:guid}/actions", async Task<IResult> (
     };
 })
     .WithName("ChangeOrderStatus");
+
+staff.MapGet("/store-controls", async (StoreControlsHandler handler, CancellationToken cancellationToken) =>
+        Results.Ok(await handler.GetAsync(cancellationToken)))
+    .WithName("GetStoreControls");
+
+staff.MapPut("/store-controls", async (
+        StoreControlsDto request,
+        StoreControlsHandler handler,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await handler.SetAsync(request, cancellationToken)))
+    .WithName("SetStoreControls");
 
 app.Run();

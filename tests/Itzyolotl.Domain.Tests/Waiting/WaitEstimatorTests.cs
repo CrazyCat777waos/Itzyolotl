@@ -210,4 +210,30 @@ public class WaitEstimatorTests
 
         Assert.Throws<InvalidOperationException>(() => QueuedOrder.From(pedido));
     }
+    private static StoreSettings Ocupado()
+    {
+        var settings = new StoreSettings(1, 1, 1);
+        settings.SetBusyMode(true);
+
+        return settings;
+    }
+
+    [Fact]
+    public void El_modo_ocupado_sube_el_estimado_un_treinta_por_ciento()
+    {
+        // 10 min * 1.3 = 13: de 10 a 20 (sin modo ocupado serian 10-15).
+        var espera = WaitEstimator.ForNewOrder([], [Crepa(10)], Ocupado(), Ahora);
+
+        Assert.Equal(new WaitEstimate(10, 20, 0), espera);
+    }
+
+    [Fact]
+    public void El_modo_ocupado_no_inventa_espera_donde_no_hay()
+    {
+        WorkItem[] refrescos = [new(PreparationStation.None, 0, 2)];
+
+        var espera = WaitEstimator.ForNewOrder([], refrescos, Ocupado(), Ahora);
+
+        Assert.Equal(new WaitEstimate(0, 0, 0), espera);
+    }
 }

@@ -35,6 +35,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await db.Orders.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
+
+        await db.Settings.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.OrdersPaused, false)
+            .SetProperty(x => x.BusyMode, false));
     }
 }
 

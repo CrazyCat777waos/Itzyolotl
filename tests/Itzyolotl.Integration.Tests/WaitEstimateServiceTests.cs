@@ -128,4 +128,18 @@ public sealed class WaitEstimateServiceTests(SqlServerFixture fixture) : Databas
         settings.ChangeCapacity(PreparationStation.Crepes, capacity);
         await db.SaveChangesAsync();
     }
+    [Fact]
+    public async Task El_modo_ocupado_agranda_el_estimado()
+    {
+        var (menu, _) = await SeedCrepaPagadaAsync();
+        await SetControlsAsync(ordersPaused: false, busyMode: true);
+
+        await using var db = Fixture.CreateContext();
+        var estimate = await new WaitEstimateService(db, Clock).ForNewOrderAsync(
+            [new WorkItem(menu.Crepa.Station, menu.Crepa.PreparationMinutes, 1)],
+            CancellationToken.None);
+
+        // 10 + 10 = 20 min; con +30 % son 26: de 25 a 35 (sin modo ocupado serian 20-30).
+        Assert.Equal(new WaitEstimateDto(25, 35, 1), estimate);
+    }
 }

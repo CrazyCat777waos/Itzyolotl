@@ -225,11 +225,17 @@ namespace Itzyolotl.Infrastructure.Persistence.Migrations
                     b.Property<int>("BackCapacity")
                         .HasColumnType("int");
 
+                    b.Property<bool>("BusyMode")
+                        .HasColumnType("bit");
+
                     b.Property<int>("CoffeeAndPaninisCapacity")
                         .HasColumnType("int");
 
                     b.Property<int>("CrepesCapacity")
                         .HasColumnType("int");
+
+                    b.Property<bool>("OrdersPaused")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 
@@ -249,8 +255,10 @@ namespace Itzyolotl.Infrastructure.Persistence.Migrations
                         {
                             Id = 1,
                             BackCapacity = 1,
+                            BusyMode = false,
                             CoffeeAndPaninisCapacity = 1,
-                            CrepesCapacity = 1
+                            CrepesCapacity = 1,
+                            OrdersPaused = false
                         });
                 });
 

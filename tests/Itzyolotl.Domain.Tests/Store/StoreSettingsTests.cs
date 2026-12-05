@@ -89,4 +89,27 @@ public class StoreSettingsTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => settings.ChangeCapacity(PreparationStation.None, 2));
     }
+    [Fact]
+    public void Por_defecto_no_esta_pausado_ni_ocupado()
+    {
+        var settings = new StoreSettings(1, 1, 1);
+
+        Assert.False(settings.OrdersPaused);
+        Assert.False(settings.BusyMode);
+    }
+
+    [Fact]
+    public void Pausar_y_modo_ocupado_son_independientes()
+    {
+        var settings = new StoreSettings(1, 1, 1);
+
+        settings.SetOrdersPaused(true);
+        Assert.True(settings.OrdersPaused);
+        Assert.False(settings.BusyMode);
+
+        settings.SetBusyMode(true);
+        settings.SetOrdersPaused(false);
+        Assert.False(settings.OrdersPaused);
+        Assert.True(settings.BusyMode);
+    }
 }

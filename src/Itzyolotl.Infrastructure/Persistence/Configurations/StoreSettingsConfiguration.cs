@@ -32,7 +32,9 @@ public class StoreSettingsConfiguration : IEntityTypeConfiguration<StoreSettings
             Id = StoreSettings.SingletonId,
             CrepesCapacity = StoreSettings.DefaultCapacity,
             CoffeeAndPaninisCapacity = StoreSettings.DefaultCapacity,
-            BackCapacity = StoreSettings.DefaultCapacity
+            BackCapacity = StoreSettings.DefaultCapacity,
+            OrdersPaused = false,
+            BusyMode = false
         });
     }
 }

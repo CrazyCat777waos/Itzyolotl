@@ -29,6 +29,16 @@ public sealed class CreateOrderHandler(IAppDbContext db, TimeProvider timeProvid
             return CreateOrderResult.AlreadyExists(existing.ToDto());
         }
 
+        var settings = await db.Settings
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == StoreSettings.SingletonId, cancellationToken);
+
+        if (settings.OrdersPaused)
+        {
+            return CreateOrderResult.Invalid(
+                "Por el momento no estamos recibiendo pedidos nuevos. Inténtalo de nuevo en unos minutos.");
+        }
+
         var productIds = request.Lines.Select(line => line.ProductId).Distinct().ToList();
 
         var products = await db.Products
