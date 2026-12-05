@@ -124,13 +124,16 @@
             </section>
         }
 
+        
+
+
         @if (error is not null)
         {
             <p class="mt-4 rounded-xl border border-borde bg-superficie p-4 text-sm text-texto-suave">@error</p>
         }
 
         <button type="button"
-                disabled="@sending"
+                disabled="@(sending || OrdersBlocked)"
                 @onclick="SendAsync"
                 class="mt-6 w-full rounded-full bg-marca py-3 text-lg font-black uppercase text-black disabled:opacity-50">
             @(sending ? "Enviando..." : "Enviar pedido")

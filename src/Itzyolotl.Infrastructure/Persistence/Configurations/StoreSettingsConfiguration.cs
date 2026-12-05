@@ -34,7 +34,8 @@ public class StoreSettingsConfiguration : IEntityTypeConfiguration<StoreSettings
             CoffeeAndPaninisCapacity = StoreSettings.DefaultCapacity,
             BackCapacity = StoreSettings.DefaultCapacity,
             OrdersPaused = false,
-            BusyMode = false
+            BusyMode = false,
+            AcceptOrdersWhenClosed = false
         });
     }
 }

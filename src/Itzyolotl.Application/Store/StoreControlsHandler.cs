@@ -26,6 +26,7 @@ public sealed class StoreControlsHandler(IAppDbContext db)
 
         settings.SetOrdersPaused(request.OrdersPaused);
         settings.SetBusyMode(request.BusyMode);
+        settings.SetAcceptOrdersWhenClosed(request.AcceptOrdersWhenClosed);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -33,5 +34,5 @@ public sealed class StoreControlsHandler(IAppDbContext db)
     }
 
     private static StoreControlsDto ToDto(StoreSettings settings) =>
-        new(settings.OrdersPaused, settings.BusyMode);
+        new(settings.OrdersPaused, settings.BusyMode, settings.AcceptOrdersWhenClosed);
 }

@@ -1,3 +1,3 @@
 ﻿namespace Itzyolotl.Contracts.Store;
 
-public sealed record StoreControlsDto(bool OrdersPaused, bool BusyMode);
+public sealed record StoreControlsDto(bool OrdersPaused, bool BusyMode, bool AcceptOrdersWhenClosed);

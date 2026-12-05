@@ -15,6 +15,7 @@ public class StoreSettings : Entity
     public int BackCapacity { get; private set; }
     public bool OrdersPaused { get; private set; }
     public bool BusyMode { get; private set; }
+    public bool AcceptOrdersWhenClosed { get; private set; }
 
 
     public StoreSettings(int crepesCapacity, int coffeeAndPaninisCapacity, int backCapacity)
@@ -57,6 +58,11 @@ public class StoreSettings : Entity
     public void SetOrdersPaused(bool paused) => OrdersPaused = paused;
 
     public void SetBusyMode(bool busy) => BusyMode = busy;
+    public void SetAcceptOrdersWhenClosed(bool accept) => AcceptOrdersWhenClosed = accept;
+
+    // Regla unica: la usan tanto el estado publico del local como la creacion de pedidos.
+    public bool AcceptsOrders(bool isStoreOpen) =>
+        !OrdersPaused && (isStoreOpen || AcceptOrdersWhenClosed);
 
     private static int ValidateCapacity(int capacity)
     {

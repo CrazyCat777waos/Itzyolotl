@@ -1,12 +1,17 @@
 ﻿using Itzyolotl.Application.Abstractions;
 using Itzyolotl.Contracts.Orders;
 using Itzyolotl.Domain.Entities;
+using Itzyolotl.Application.Store;
 
 using Microsoft.EntityFrameworkCore;
 
 namespace Itzyolotl.Application.Orders;
 
-public sealed class CreateOrderHandler(IAppDbContext db, TimeProvider timeProvider, IOrderNotifier notifier)
+public sealed class CreateOrderHandler(
+    IAppDbContext db,
+    TimeProvider timeProvider,
+    IOrderNotifier notifier,
+    GetStoreStatusHandler storeStatus)
 {
     public const int MaxLines = OrderLimits.MaxLines;
     public const int MaxQuantityPerLine = OrderLimits.MaxQuantityPerLine;
@@ -29,14 +34,13 @@ public sealed class CreateOrderHandler(IAppDbContext db, TimeProvider timeProvid
             return CreateOrderResult.AlreadyExists(existing.ToDto());
         }
 
-        var settings = await db.Settings
-            .AsNoTracking()
-            .SingleAsync(s => s.Id == StoreSettings.SingletonId, cancellationToken);
+        var store = await storeStatus.HandleAsync(cancellationToken);
 
-        if (settings.OrdersPaused)
+        if (!store.AcceptingOrders)
         {
-            return CreateOrderResult.Invalid(
-                "Por el momento no estamos recibiendo pedidos nuevos. Inténtalo de nuevo en unos minutos.");
+            return CreateOrderResult.Invalid(store.OrdersPaused
+                ? "Por el momento no estamos recibiendo pedidos nuevos. Inténtalo de nuevo en unos minutos."
+                : "El local está cerrado por el momento. Podrás pedir cuando abramos.");
         }
 
         var productIds = request.Lines.Select(line => line.ProductId).Distinct().ToList();

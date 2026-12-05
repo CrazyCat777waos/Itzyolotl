@@ -1,7 +1,6 @@
 ﻿using Itzyolotl.Infrastructure.Persistence;
-
+using Itzyolotl.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-
 using Testcontainers.MsSql;
 
 namespace Itzyolotl.Integration.Tests.Support;
@@ -36,9 +35,16 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await db.Products.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
 
+        await db.OpeningPeriods.ExecuteDeleteAsync();
+        db.OpeningPeriods.AddRange(
+            Enum.GetValues<DayOfWeek>()
+                .Select(day => new OpeningPeriod(day, new TimeOnly(8, 0), new TimeOnly(23, 0))));
+        await db.SaveChangesAsync();
+
         await db.Settings.ExecuteUpdateAsync(s => s
             .SetProperty(x => x.OrdersPaused, false)
-            .SetProperty(x => x.BusyMode, false));
+            .SetProperty(x => x.BusyMode, false)
+            .SetProperty(x => x.AcceptOrdersWhenClosed, false));
     }
 }
 

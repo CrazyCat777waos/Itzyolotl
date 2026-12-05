@@ -112,4 +112,25 @@ public class StoreSettingsTests
         Assert.False(settings.OrdersPaused);
         Assert.True(settings.BusyMode);
     }
+    [Fact]
+    public void Por_defecto_no_acepta_pedidos_con_el_local_cerrado()
+    {
+        Assert.False(new StoreSettings(1, 1, 1).AcceptOrdersWhenClosed);
+    }
+
+    [Theory]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, false)]
+    public void AcceptsOrders_combina_pausa_horario_y_permiso(
+        bool pausado, bool abierto, bool permiteCerrado, bool esperado)
+    {
+        var settings = new StoreSettings(1, 1, 1);
+        settings.SetOrdersPaused(pausado);
+        settings.SetAcceptOrdersWhenClosed(permiteCerrado);
+
+        Assert.Equal(esperado, settings.AcceptsOrders(abierto));
+    }
 }

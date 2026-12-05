@@ -2,6 +2,8 @@
 using Itzyolotl.Contracts.Orders;
 using Itzyolotl.Domain.Entities;
 using Itzyolotl.Integration.Tests.Support;
+using Itzyolotl.Application.Store;
+using Itzyolotl.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +12,9 @@ namespace Itzyolotl.Integration.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : DatabaseTestBase(fixture)
 {
+    private CreateOrderHandler CreateHandler(AppDbContext db) =>
+    new(db, Clock, Notifier, new GetStoreStatusHandler(db, Clock));
+
     private static CreateOrderRequest Request(Guid key, params (int ProductId, int Quantity)[] lines) =>
         new(
             key,
@@ -31,7 +36,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         var key = Guid.NewGuid();
 
         await using var db = Fixture.CreateContext();
-        var handler = new CreateOrderHandler(db, Clock, Notifier);
+        var handler = CreateHandler(db);
 
         var result = await handler.HandleAsync(Request(key, (menu.Crepa.Id, 2)), CancellationToken.None);
 
@@ -59,7 +64,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
 
         await using (var db = Fixture.CreateContext())
         {
-            var handler = new CreateOrderHandler(db, Clock, Notifier);
+            var handler = CreateHandler(db);
             await handler.HandleAsync(Request(key, (menu.Crepa.Id, 1)), CancellationToken.None);
         }
 
@@ -83,11 +88,11 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         var request = Request(Guid.NewGuid(), (menu.Capuchino.Id, 1));
 
         await using var first = Fixture.CreateContext();
-        var created = await new CreateOrderHandler(first, Clock, Notifier)
+        var created = await CreateHandler(first)
             .HandleAsync(request, CancellationToken.None);
 
         await using var second = Fixture.CreateContext();
-        var repeated = await new CreateOrderHandler(second, Clock, Notifier)
+        var repeated = await CreateHandler(second)
             .HandleAsync(request, CancellationToken.None);
 
         Assert.Equal(CreateOrderOutcome.Created, created.Outcome);
@@ -111,8 +116,8 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         await using var dbB = Fixture.CreateContext();
 
         var results = await Task.WhenAll(
-            new CreateOrderHandler(dbA, Clock, Notifier).HandleAsync(request, CancellationToken.None),
-            new CreateOrderHandler(dbB, Clock, Notifier).HandleAsync(request, CancellationToken.None));
+            CreateHandler(dbA).HandleAsync(request, CancellationToken.None),
+            CreateHandler(dbB).HandleAsync(request, CancellationToken.None));
 
         Assert.Single(results, r => r.Outcome == CreateOrderOutcome.Created);
         Assert.Single(results, r => r.Outcome == CreateOrderOutcome.AlreadyExists);
@@ -127,7 +132,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         var menu = await SeedMenuAsync();
 
         await using var db = Fixture.CreateContext();
-        var result = await new CreateOrderHandler(db, Clock, Notifier)
+        var result = await CreateHandler(db)
             .HandleAsync(Request(Guid.NewGuid(), (menu.Agotado.Id, 1)), CancellationToken.None);
 
         Assert.Null(result.Order);
@@ -144,7 +149,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         await SeedMenuAsync();
 
         await using var db = Fixture.CreateContext();
-        var result = await new CreateOrderHandler(db, Clock, Notifier)
+        var result = await CreateHandler(db)
             .HandleAsync(Request(Guid.NewGuid(), (999_999, 1)), CancellationToken.None);
 
         Assert.Null(result.Order);
@@ -159,7 +164,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         var menu = await SeedMenuAsync();
 
         await using var db = Fixture.CreateContext();
-        var result = await new CreateOrderHandler(db, Clock, Notifier)
+        var result = await CreateHandler(db)
             .HandleAsync(Request(Guid.NewGuid(), (menu.Capuchino.Id, cantidad)), CancellationToken.None);
 
         Assert.Null(result.Order);
@@ -172,7 +177,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         await SetControlsAsync(ordersPaused: true, busyMode: false);
 
         await using var db = Fixture.CreateContext();
-        var result = await new CreateOrderHandler(db, Clock, Notifier)
+        var result = await CreateHandler(db)
             .HandleAsync(Request(Guid.NewGuid(), (menu.Capuchino.Id, 1)), CancellationToken.None);
 
         Assert.Null(result.Order);
@@ -191,14 +196,14 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
 
         await using (var first = Fixture.CreateContext())
         {
-            await new CreateOrderHandler(first, Clock, Notifier)
+            await CreateHandler(first)
                 .HandleAsync(request, CancellationToken.None);
         }
 
         await SetControlsAsync(ordersPaused: true, busyMode: false);
 
         await using var second = Fixture.CreateContext();
-        var repeated = await new CreateOrderHandler(second, Clock, Notifier)
+        var repeated = await CreateHandler(second)
             .HandleAsync(request, CancellationToken.None);
 
         Assert.Equal(CreateOrderOutcome.AlreadyExists, repeated.Outcome);
@@ -215,7 +220,7 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
 
         await using (var paused = Fixture.CreateContext())
         {
-            var rejected = await new CreateOrderHandler(paused, Clock, Notifier)
+            var rejected = await CreateHandler(paused)
                 .HandleAsync(request, CancellationToken.None);
 
             Assert.Null(rejected.Order);
@@ -224,8 +229,61 @@ public sealed class CreateOrderHandlerTests(SqlServerFixture fixture) : Database
         await SetControlsAsync(ordersPaused: false, busyMode: false);
 
         await using var resumed = Fixture.CreateContext();
-        var accepted = await new CreateOrderHandler(resumed, Clock, Notifier)
+        var accepted = await CreateHandler(resumed)
             .HandleAsync(request, CancellationToken.None);
+
+        Assert.Equal(CreateOrderOutcome.Created, accepted.Outcome);
+    }
+    [Fact]
+    public async Task Con_el_local_cerrado_no_se_aceptan_pedidos()
+    {
+        var menu = await SeedMenuAsync();
+        Clock.Advance(TimeSpan.FromHours(7)); // 03:00 hora local: cerrado
+
+        await using var db = Fixture.CreateContext();
+        var result = await CreateHandler(db)
+            .HandleAsync(Request(Guid.NewGuid(), (menu.Capuchino.Id, 1)), CancellationToken.None);
+
+        Assert.Null(result.Order);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+
+        await using var check = Fixture.CreateContext();
+        Assert.Equal(0, await check.Orders.CountAsync());
+    }
+
+    [Fact]
+    public async Task Con_el_local_cerrado_el_administrador_puede_permitir_pedidos()
+    {
+        var menu = await SeedMenuAsync();
+        Clock.Advance(TimeSpan.FromHours(7));
+        await SetControlsAsync(ordersPaused: false, busyMode: false, acceptWhenClosed: true);
+
+        await using var db = Fixture.CreateContext();
+        var result = await CreateHandler(db)
+            .HandleAsync(Request(Guid.NewGuid(), (menu.Capuchino.Id, 1)), CancellationToken.None);
+
+        Assert.Equal(CreateOrderOutcome.Created, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Al_llegar_la_hora_de_apertura_se_aceptan_pedidos_sin_intervencion()
+    {
+        var menu = await SeedMenuAsync();
+        var request = Request(Guid.NewGuid(), (menu.Capuchino.Id, 1));
+
+        Clock.Advance(TimeSpan.FromHours(7)); // 03:00: cerrado
+
+        await using (var closed = Fixture.CreateContext())
+        {
+            var rejected = await CreateHandler(closed).HandleAsync(request, CancellationToken.None);
+
+            Assert.Null(rejected.Order);
+        }
+
+        Clock.Advance(TimeSpan.FromHours(5.5)); // 08:30: ya abrio
+
+        await using var open = Fixture.CreateContext();
+        var accepted = await CreateHandler(open).HandleAsync(request, CancellationToken.None);
 
         Assert.Equal(CreateOrderOutcome.Created, accepted.Outcome);
     }

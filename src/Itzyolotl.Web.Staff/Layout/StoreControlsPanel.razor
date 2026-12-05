@@ -20,6 +20,12 @@
             {
                 <span class="text-sm text-texto-suave">@error</span>
             }
+            <button type="button"
+                    disabled="@busy"
+                    @onclick="ToggleAcceptWhenClosedAsync"
+                    class="@ToggleClass(current.AcceptOrdersWhenClosed)">
+                @(current.AcceptOrdersWhenClosed ? "Pedidos con local cerrado activos · Desactivar" : "Aceptar pedidos con local cerrado")
+            </button>
         </div>
     </section>
 }

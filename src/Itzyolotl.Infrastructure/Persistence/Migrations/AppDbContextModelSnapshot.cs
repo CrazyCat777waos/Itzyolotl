@@ -222,6 +222,9 @@ namespace Itzyolotl.Infrastructure.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<bool>("AcceptOrdersWhenClosed")
+                        .HasColumnType("bit");
+
                     b.Property<int>("BackCapacity")
                         .HasColumnType("int");
 
@@ -254,6 +257,7 @@ namespace Itzyolotl.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 1,
+                            AcceptOrdersWhenClosed = false,
                             BackCapacity = 1,
                             BusyMode = false,
                             CoffeeAndPaninisCapacity = 1,

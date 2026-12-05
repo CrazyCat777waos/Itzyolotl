@@ -17,6 +17,8 @@ public partial class ShoppingCart : IDisposable
 
     [Inject]
     private NavigationManager Navigation { get; set; } = default!;
+    [Inject]
+    private StoreStatusState StoreStatus { get; set; } = default!;
 
     private bool loaded;
     private bool sending;
@@ -37,10 +39,25 @@ public partial class ShoppingCart : IDisposable
         // Se suscribe despues de cargar, para no reaccionar al evento de la propia carga.
         Cart.Changed += OnCartChanged;
 
+        StoreStatus.Changed += OnStoreStatusChanged;
+        await StoreStatus.EnsureStartedAsync();
+
         await RefreshWaitAsync();
     }
 
     private void OnCartChanged() => _ = RefreshWaitAsync();
+    private bool OrdersBlocked => StoreStatus.Status is { AcceptingOrders: false };
+
+    private void OnStoreStatusChanged()
+    {
+        // Si el local ya no acepta pedidos, el aviso del layout lo explica: se descarta el error repetido.
+        if (OrdersBlocked)
+        {
+            error = null;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     private async Task RefreshWaitAsync()
     {
@@ -120,6 +137,10 @@ public partial class ShoppingCart : IDisposable
             if (result.Order is null)
             {
                 error = result.Error;
+
+                // Si el rechazo fue por el estado del local, el refresco hace que aparezca el aviso
+                // y que el boton se desactive al momento, sin esperar al ciclo automatico.
+                await StoreStatus.RefreshAsync();
                 return;
             }
 
@@ -139,6 +160,7 @@ public partial class ShoppingCart : IDisposable
     public void Dispose()
     {
         Cart.Changed -= OnCartChanged;
+        StoreStatus.Changed -= OnStoreStatusChanged;
         waitCts?.Cancel();
         waitCts?.Dispose();
     }

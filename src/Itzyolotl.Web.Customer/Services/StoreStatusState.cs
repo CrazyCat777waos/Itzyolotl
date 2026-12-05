@@ -6,7 +6,7 @@ namespace Itzyolotl.Web.Customer.Services;
 
 public sealed class StoreStatusState(StoreApiClient api) : IDisposable
 {
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(15);
 
     private readonly CancellationTokenSource cts = new();
     private Task? started;
@@ -25,7 +25,7 @@ public sealed class StoreStatusState(StoreApiClient api) : IDisposable
         _ = RefreshLoopAsync();
     }
 
-    private async Task RefreshAsync()
+    public async Task RefreshAsync()
     {
         try
         {

@@ -123,6 +123,8 @@ public partial class StoreControlsPanel : IDisposable
         active
             ? "rounded-full border border-marca bg-marca/10 px-4 py-1.5 text-sm font-bold uppercase text-marca"
             : "rounded-full border border-borde px-4 py-1.5 text-sm font-bold uppercase";
+    private Task ToggleAcceptWhenClosedAsync() =>
+    ToggleAsync(current => current with { AcceptOrdersWhenClosed = !current.AcceptOrdersWhenClosed });
 
     public void Dispose()
     {

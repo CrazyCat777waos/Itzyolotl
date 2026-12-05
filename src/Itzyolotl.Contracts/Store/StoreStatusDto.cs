@@ -9,4 +9,7 @@ public sealed record StoreStatusDto(
     DateTimeOffset? NextChangeAt,
     string TimeZoneId,
     DayOfWeek Today,
-    IReadOnlyList<DayScheduleDto> WeeklySchedule);
+    IReadOnlyList<DayScheduleDto> WeeklySchedule,
+    bool AcceptingOrders = true,
+    bool OrdersPaused = false,
+    bool BusyMode = false);

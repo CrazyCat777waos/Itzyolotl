@@ -82,7 +82,7 @@ public partial class OrderQueue : IDisposable
         }
         catch (HttpRequestException)
         {
-            message = "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+            message = "No se pudo contectar con el servidor. Inténtalo de nuevo.";
         }
         finally
         {

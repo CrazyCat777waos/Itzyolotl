@@ -1,6 +1,7 @@
 ﻿using Itzyolotl.Application.Abstractions;
 using Itzyolotl.Contracts.Store;
 using Itzyolotl.Domain.Schedule;
+using Itzyolotl.Domain.Entities;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,10 @@ public sealed class GetStoreStatusHandler(IAppDbContext db, TimeProvider timePro
         var localNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), StoreTimeZone).DateTime;
         var status = OpeningSchedule.Evaluate(periods, localNow);
 
+        var settings = await db.Settings
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == StoreSettings.SingletonId, cancellationToken);
+
         DateTimeOffset? nextChangeAt = status.NextChangeLocal is { } next
             ? new DateTimeOffset(next, StoreTimeZone.GetUtcOffset(next))
             : null;
@@ -35,6 +40,14 @@ public sealed class GetStoreStatusHandler(IAppDbContext db, TimeProvider timePro
                     .ToList()))
             .ToList();
 
-        return new StoreStatusDto(status.IsOpen, nextChangeAt, StoreTimeZone.Id, localNow.DayOfWeek, weeklySchedule);
+        return new StoreStatusDto(
+             status.IsOpen,
+             nextChangeAt,
+             StoreTimeZone.Id,
+             localNow.DayOfWeek,
+             weeklySchedule,
+             settings.AcceptsOrders(status.IsOpen),
+             settings.OrdersPaused,
+             settings.BusyMode);
     }
 }

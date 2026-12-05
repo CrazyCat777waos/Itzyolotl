@@ -7,6 +7,7 @@
     --color-marca: #02b7fe;
     --color-texto-suave: #a9b4ba;
 }
+
 @layer base {
     html {
         color-scheme: dark;
@@ -14,5 +15,14 @@
 
     body {
         @apply bg-obsidiana text-white antialiased;
+    }
+
+    button:not(:disabled),
+    [role="button"]:not(:disabled) {
+        cursor: pointer;
+    }
+
+    button:disabled {
+        cursor: not-allowed;
     }
 }
